@@ -4,16 +4,20 @@ import asyncio
 import logging
 import sys
 import time
+from pathlib import Path
 
 import mqclient as mq
 
 from . import htchirp_tools
 from .config import (
     ENV,
+    PILOT_DATA_DIR,
+    PILOT_DATA_HUB_DIR_NAME,
     REFRESH_INTERVAL,
 )
 from .housekeeping import Housekeeping
 from .init_container.init_container import run_init_container
+from .input_files import move_input_files
 from .tasks.io import FileExtension
 from .tasks.map import TaskMapping
 from .tasks.task import process_msg_task
@@ -74,6 +78,9 @@ async def consume_and_reply(
     init_args: str = ENV.EWMS_PILOT_INIT_ARGS,
     init_timeout: int | None = ENV.EWMS_PILOT_INIT_TIMEOUT,
     #
+    # files
+    input_files: str = ENV.EWMS_PILOT_INPUT_FILES,
+    #
     # misc settings
     quarantine_time: int = ENV.EWMS_PILOT_QUARANTINE_TIME,
 ) -> None:
@@ -91,6 +98,13 @@ async def consume_and_reply(
     housekeeper = Housekeeping(chirper)
 
     try:
+        # Input files -- before any container runs
+        move_input_files(
+            input_files,
+            Path.cwd(),
+            PILOT_DATA_DIR / PILOT_DATA_HUB_DIR_NAME,
+        )
+
         # Init command
         if init_image:
             await run_init_container(

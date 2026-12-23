@@ -1196,6 +1196,62 @@ with open('{{DATA_HUB}}' + '/initoutput', 'w') as f:
     )
 
 
+async def test_2200_input_files_in_init_and_tasks(
+    monkeypatch,
+    tmp_path: Path,
+    queue_incoming: str,
+    queue_outgoing: str,
+) -> None:
+    """Test reading an input file from the init container and tasks."""
+    msgs_to_subproc = MSGS_TO_SUBPROC
+    msgs_outgoing_expected = [f"{x}blue\n" for x in msgs_to_subproc]
+
+    # mimic files transferred to the pilot's working directory
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "startup.json").write_text("blue")
+    (tmp_path / "unlisted").write_text("secret")
+
+    # run producer & consumer concurrently
+    await asyncio.gather(
+        populate_queue(
+            queue_incoming,
+            msgs_to_subproc,
+            intermittent_sleep=TIMEOUT_INCOMING / 4,
+        ),
+        consume_and_reply(
+            f"{os.environ['CI_TEST_ALPINE_PYTHON_IMAGE']}",
+            """python3 -c "
+output = open('{{INFILE}}').read().strip() + open('{{DATA_HUB}}/startup.json').read();
+print(output, file=open('{{OUTFILE}}','w'))" """,
+            #
+            init_image=f"{os.environ['CI_TEST_ALPINE_PYTHON_IMAGE']}",
+            init_args="""python3 -c "
+assert open('{{DATA_HUB}}/startup.json').read() == 'blue'
+" """,
+            input_files=json.dumps(["startup.json"]),
+            queue_incoming=queue_incoming,
+            queue_outgoing=queue_outgoing,
+            timeout_incoming=TIMEOUT_INCOMING,
+        ),
+    )
+
+    # check task stuff
+    await assert_results(queue_outgoing, msgs_outgoing_expected)
+    assert_pilot_dirs(
+        len(msgs_outgoing_expected),
+        [
+            "task-io/infile-{UUID}.in",
+            "task-io/outfile-{UUID}.out",
+            "task-io/",
+            "outputs/stderrfile",
+            "outputs/stdoutfile",
+            "outputs/",
+        ],
+        expected_data_hub_dir_contents=[Path("startup.json")],
+        expected_has_init_cmd_subdir=True,
+    )
+
+
 ########################################################################################
 
 

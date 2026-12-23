@@ -71,6 +71,9 @@ class EnvConfig:
 
     # files
     EWMS_PILOT_EXTERNAL_DIRECTORIES: str = ""  # comma-delimited
+    EWMS_PILOT_INPUT_FILES: str = (
+        "[]"  # json list of filenames in the working directory to move to the data hub
+    )
 
     # logging -- only used when running via command line
     EWMS_PILOT_CL_LOG: logging_tools.LoggerLevel = "INFO"  # level for 1st-party loggers

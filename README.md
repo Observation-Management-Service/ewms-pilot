@@ -57,7 +57,7 @@ An **init container** is an optional, user-supplied image used to set up the env
 
 ### File I/O
 
-Task containers (and [init containers](#the-init-container)) can interact with external files in two ways:
+Task containers (and [init containers](#the-init-container)) can interact with files, other than those for [event I/O](#event-io), in two ways:
 
 #### Inter-Task Files
 
@@ -74,7 +74,19 @@ The pilot provides the filepath to the "data hub" in two ways:
 
 #### External Files
 
-Externally-mounted directories are supported in EWMS. See the `pilot_config.input_files` in [WMS documentation](https://observation-management-service.github.io/ewms-docs/apis/wms.html#post--v1-workflows) for more details.
+##### Input Files
+
+Files listed in a workflow's `pilot_config.input_files` are placed in the [data hub](#inter-task-files) before the init container and any task containers run. Each file is available at `{{DATA_HUB}}/<name>`, where `<name>` is the filename. For a URL, this is the last path segment. See the [WMS documentation](https://observation-management-service.github.io/ewms-docs/apis/wms.html#post--v1-workflows) for more details.
+
+Within EWMS, the pilot's `EWMS_PILOT_INPUT_FILES` environment variable is set automatically. It is a JSON list of filenames (for example, `["startup.json"]`) to move from the pilot's working directory into the data hub. The pilot exits with an error if a file is missing, a name contains a path, or the data hub already has a file with that name.
+
+**Note**:
+
+- Files in the pilot's working directory that are not listed are not moved, because that directory also holds the pilot's own files, including credentials.
+
+##### External Directories
+
+Externally-mounted directories are supported in EWMS. The `EWMS_PILOT_EXTERNAL_DIRECTORIES` environment variable is a comma-delimited list of directories to mount, read-only, at the same paths in the init and task containers.
 
 ## EWMS Glossary Applied to the Pilot
 
